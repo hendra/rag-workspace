@@ -1,0 +1,11 @@
+{
+  "name": "rag-workspace-docs",
+  "private": true,
+  "version": "0.1.0-rc.1",
+  "type": "module",
+  "scripts": {
+    "dev": "echo 'Docs site (Astro Starlight) will be scaffolded in Milestone 9'",
+    "build": "mkdir -p dist && printf '<h1>RAG Workspace Docs</h1><p>Scaffold placeholder. Full Astro Starlight site in Milestone 9.</p>' > dist/index.html",
+    "preview": "echo 'No preview yet'"
+  }
+}
