@@ -1,0 +1,14 @@
+# Use published GHCR images instead of building locally.
+# Usage:
+#   cp .env.example .env
+#   RAG_TAG=v0.1.0-rc.1 docker compose -f compose.yaml -f compose.ghcr.yaml up -d --no-build --pull always
+services:
+  api:
+    image: ghcr.io/hendra/rag-workspace-api:${RAG_TAG:-v0.1.0-rc.1}
+    build: null
+  worker:
+    image: ghcr.io/hendra/rag-workspace-api:${RAG_TAG:-v0.1.0-rc.1}
+    build: null
+  web:
+    image: ghcr.io/hendra/rag-workspace-web:${RAG_TAG:-v0.1.0-rc.1}
+    build: null

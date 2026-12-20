@@ -3,6 +3,27 @@ title: Architecture
 description: System architecture and data flow.
 ---
 
+## Overview
+
+```mermaid
+flowchart LR
+  U[User / Browser] --> W[Web App
+React + TypeScript]
+  W -->|REST + SSE| A[API
+FastAPI]
+  A --> P[(PostgreSQL + pgvector)]
+  A --> R[(Redis)]
+  A --> S[(Storage
+Local / S3-compatible)]
+  A --> Q[Celery Worker]
+  Q --> P
+  Q --> S
+  Q --> E[Embedding Provider
+Mock / OpenAI-compatible / Ollama]
+  A --> G[Generation Provider
+Mock / OpenAI-compatible / Gemini / Ollama]
+```
+
 ## Monorepo
 
 - `apps/api` - FastAPI, SQLAlchemy, Alembic, Celery
