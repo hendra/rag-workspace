@@ -30,7 +30,6 @@ dependencies = [
   "opentelemetry-instrumentation-fastapi>=0.48b0",
   "opentelemetry-instrumentation-httpx>=0.48b0",
   "opentelemetry-instrumentation-sqlalchemy>=0.48b0",
-  "orjson>=3.10.7",
   "email-validator>=2.2.0",
 ]
 

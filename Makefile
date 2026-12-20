@@ -68,9 +68,9 @@ seed: ## Seed demo data
 benchmark: ## Run benchmarks
 	cd apps/api && uv run python -m app.scripts.benchmark
 
-security: ## Run local security checks (known no-fix orjson PYSEC advisories documented/ignored)
+security: ## Run local security checks
 	cd apps/api && uv run ruff check .
-	cd apps/api && uv run pip-audit --skip-editable --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+	cd apps/api && uv run pip-audit --skip-editable
 	cd apps/web && bun audit
 
 verify: ## Run all release verification gates

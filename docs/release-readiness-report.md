@@ -1,54 +1,91 @@
 # Release Readiness Report (v0.1.0-rc.1)
 
 Date: 2026-12-20  
-Verdict: **GO** (with documented limitations)
+Verdict: **GO_WITH_EXCEPTIONS** (no blocking critical/high app/runtime findings; documented upstream base-image exceptions)
 
 ## Scope verified
 RAG Workspace monorepo (FastAPI API + React/TS web + Astro Starlight docs + Python SDK) with Postgres/pgvector + Redis/Celery.
 
-## Gate results (actual)
+## Verification gates (actual, 2026-12-20)
 
-| Gate | Result | Evidence (2026-12-20) |
+| Gate | Result | Evidence |
 |---|---|---|
-| Backend lint/typecheck/unit | PASS | `cd apps/api && uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest -q -m "not integration"` (8 passed) |
-| Frontend lint/typecheck/test/build | PASS | `cd apps/web && bun run lint && bun run typecheck && bun run test && bun run build` (1 test passed) |
-| Docs build (Astro Starlight) | PASS | `cd apps/docs && bun run build` (8 pages built) |
+| Backend lint/typecheck/unit | PASS | `ruff check . && ruff format --check . && mypy app && pytest -q -m "not integration"` (11 passed) |
+| Frontend lint/typecheck/test/build | PASS | `bun run lint && bun run typecheck && bun run test && bun run build` (1 passed) |
+| Docs build (Astro Starlight) | PASS | `cd apps/docs && bun run build` (8 pages) |
 | SDK build | PASS | `cd packages/sdk-python && uv build` |
-| Migrations + integration tests (real Postgres/Redis, includes workspace isolation) | PASS | `docker compose up -d postgres redis`; test DB created; `DATABASE_URL=...rag_workspace_test uv run alembic upgrade head`; `uv run pytest -q -m integration` (6 passed, includes invitation password regression) |
-| Security checks | PASS | `uv run pip-audit --skip-editable --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406` (no other findings); `cd apps/web && bun audit` (No vulnerabilities found) |
-| Benchmarks | PASS | `cd apps/api && uv run python -m app.scripts.benchmark` (db/embedding/ingest/hybrid/generation smoke OK) |
-| Docker clean startup | PASS | `docker compose down -v --remove-orphans && docker compose up -d --build`; `/healthz` ok; migrations applied; `/readyz` ok; web ok |
+| Migrations + integration tests (real Postgres/Redis) | PASS | Alembic upgrade + `pytest -q -m integration` (6 passed; includes workspace isolation + invitation-password regression) |
+| Security checks | PASS | `uv run pip-audit --skip-editable` (no known vulnerabilities); `bun audit` (No vulnerabilities found) |
+| Benchmarks | PASS | `python -m app.scripts.benchmark` (db/embedding/ingest/hybrid/generation smoke OK) |
+| Docker clean startup | PASS | `docker compose down -v --remove-orphans && docker compose up -d --build`; healthz/readyz/web OK; migrations applied |
 | Playwright E2E | PASS | `cd apps/web && E2E_BASE_URL=http://localhost:5173 bun run test:e2e` (1 passed) |
-| Full verify | PASS | `bash scripts/verify.sh` => `VERIFY PASSED` (log: `/tmp/verify-run3.log`) |
+| Full verify | PASS | `bash scripts/verify.sh` => `VERIFY PASSED` (log: `/tmp/verify-run5.log`) |
 
-## Async Celery ingestion verification (real worker)
-- Stack: `docker compose up -d --build` (postgres/redis/api/worker/web healthy/running).
-- Proof: a document was created in DB and enqueued with `ingest_document_task.delay()` (task_id returned). Worker (Celery prefork, Redis broker) consumed task `ingest_document` and completed it.
-- Result: `status=ready`, `failure_reason=None`, `job_status=succeeded`, `job_stage=ready`.
-- Fix applied: `app.workers.celery_app` now includes `app.workers.tasks` so worker registers the task (previously unregistered-task error observed and fixed).
+## Dependabot alerts (GitHub CLI, 2026-12-20)
 
-## Container vulnerability scan (Trivy)
-- Tool: `aquasec/trivy:0.58.2` (`--severity HIGH,CRITICAL --no-progress`).
-- `rag-workspace-web:latest` (rebuilt): **0 HIGH/CRITICAL** (alpine 3.24.4).
-- `rag-workspace-api:latest` (rebuilt): OS HIGH findings remain in Debian base packages with no/fix-deferred status (util-linux, ncurses, libxml2/libxslt, perl, gnupg, coreutils, systemd, libtasn1, etc. as reported by Trivy on 2026-12-20). Python pkg: `setuptools 70.3.0` (CVE-2025-47273, fixed 78.1.1) still detected by Trivy in image scan; Dockerfile hardened with `apt-get upgrade -y` and `pip install --upgrade setuptools>=78.1.1` (system site-packages now 84.2.1) but a residual Trivy-detected setuptools 70.3.0 remains. No application dependency HIGH/CRITICAL from pip-audit/bun audit.
-- Action: base-image hardening applied; residual base-image findings documented for follow-up (rebuild on patched base images / upstream fixes).
+All 12 open alerts on `main` were investigated. All affect `apps/web/package.json` (npm) and are fixed in this PR by dependency upgrades already present in lockfile:
 
-## Security/code audit fixes applied
-- Auth/invitations: existing-user invitation acceptance now requires password verification (prevents invite-token account takeover); regression integration test added.
-- Provider secrets: encrypted at rest using Fernet-derived key (`credentials_encryption_key` or `secret_key`); legacy plaintext read-compat; no secret values logged.
-- Storage: `read_file` hardened against path traversal (resolved-path containment check).
-- Verification scripts: hang/fragility fixes persisted (`docker compose exec -T --interactive=false </dev/null`, curl max-time, removed redundant pre-gate DB creation, autonomous runner uses `make verify` only).
-- Celery worker: task registration fixed (`include=["app.workers.tasks"]`).
-- Docker images: API image runs apt upgrade + setuptools upgrade; web image runs apk upgrade. Non-root API user preserved.
+| Alert | Pkg | Severity | Scope | Patched | PR version | Status in PR |
+|---|---:|---:|---:|---:|---:|---|
+| #12 GHSA-p4f5-76q4-ffq7 / CVE-2026-140097 | vite | critical | dev | 6.4.6 | 6.4.6 | fixed |
+| #11 GHSA-mrhx-c7xc-m3w5 / CVE-2023-54404 | zod | high | runtime | 4.6.6 | 4.6.7 | fixed |
+| #10 GHSA-9jrq-w75r-8gcw / CVE-2026-112945 | vite | low | dev | 6.4.4 | 6.4.6 | fixed |
+| #9 GHSA-rq7h-c2jc-7f22 / CVE-2026-112946 | vite | medium | dev | 6.4.4 | 6.4.6 | fixed |
+| #8 GHSA-r825-w8mm-5pxw / CVE-2026-112944 | vite | medium | dev | 6.4.4 | 6.4.6 | fixed |
+| #7 GHSA-587h-7wmj-h5pm / CVE-2026-112942 | vite | high | dev | 6.4.4 | 6.4.6 | fixed |
+| #6 GHSA-698v-4r3x-3vcv / CVE-2026-112943 | vite | medium | dev | 6.4.4 | 6.4.6 | fixed |
+| #5 GHSA-82fw-gwwq-j7x9 / CVE-2026-84373 | vitest | medium | dev | 4.1.11 | 4.1.12 | fixed |
+| #4 GHSA-v6wh-96g9-6wx3 / CVE-2026-53632 | vite | medium | dev | 6.4.3 | 6.4.6 | fixed |
+| #3 GHSA-fx2h-pf6j-xcff / CVE-2026-53571 | vite | medium | dev | 6.4.3 | 6.4.6 | fixed |
+| #2 GHSA-5xrq-8626-4rwp / CVE-2026-47429 | vitest | critical | dev | 3.2.6 | 4.1.12 | fixed |
+| #1 GHSA-4w7w-66w2-5vf9 / CVE-2026-39365 | vite | medium | dev | 6.4.2 | 6.4.6 | fixed |
 
-## Limitations (documented)
-- GitHub Actions not executed from this environment; workflows present and locally equivalent gates passed.
-- `orjson` has upstream no-fix advisories PYSEC-2026-4403..4406 (as of 2026-12-20). Verify ignores only these IDs and fails on any other vulnerability.
-- External live-provider verification (OpenAI/Gemini/real Ollama model calls beyond local config) not run; deterministic mock providers used for verification.
-- Default verification uses inline ingestion mode; async Celery worker path verified separately (see above).
-- Trivy residuals: Debian base-image HIGH/CRITICAL findings with no/fix-deferred upstream status remain; one Trivy-reported setuptools 70.3.0 python-pkg finding remains despite system setuptools upgrade (documented).
+Notes: alerts remain open on GitHub because they are calculated against `main` (not this PR branch). No dismissals/suppressions. No other manifests affected.
 
-## Commands
-- Full gate: `make verify`
-- Individual: see `Makefile` and `scripts/verify.sh`
-- Container scan: `docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.2 image --severity HIGH,CRITICAL <image>`
+## Python dependency advisories (orjson / PYSEC)
+
+- Verified against OSV (`api.osv.dev`): PYSEC-2026-4403 (GHSA-8w9h-qcf8-jg86/CVE-2026-111182), PYSEC-2026-4404 (GHSA-gxwc-9pfr-x84p/CVE-2026-111186), PYSEC-2026-4405 (GHSA-xx49-6mph-j9xm/CVE-2026-111189), PYSEC-2026-4406 (GHSA-x24x-6cph-g679/CVE-2026-120506) affect orjson <= 3.13.0 with no fixed version listed (last_affected 3.13.0).
+- orjson was **not used** by application code (`apps/api/app` has no orjson import). It was removed from `apps/api/pyproject.toml` and `uv.lock`.
+- `pip-audit --skip-editable` now passes with **no ignored advisories**.
+
+## Container scan (Trivy 0.58.2, HIGH/CRITICAL, rebuilt images)
+
+- `rag-workspace-web:latest`: **0 HIGH/CRITICAL** (Alpine 3.24.4).
+- `rag-workspace-api:latest`: **59 HIGH, 0 CRITICAL, 0 python-pkg** findings. All remaining findings are Debian base-image OS packages with `affected`/`fix_deferred` status (no upstream fix available at scan time) including util-linux, ncurses, coreutils, gpgv/libgcrypt, systemd/libudev, libxml2/libxslt, perl-base, tar, openssl, etc.
+- **setuptools CVE-2025-47273 (HIGH) resolved in scan result:** previous single-stage image reported python-pkg `setuptools@70.3.0` (no PkgPath, layer metadata; no matching file found in final filesystem). After multi-stage runtime image refactor (builder/runtime split, no build tools in runtime, system setuptools upgraded to 84.2.1), Trivy no longer reports this finding.
+- Image hardening applied: multi-stage build, build-essential removed from runtime, `apt-get upgrade`, non-root `appuser`, minimal runtime packages (`ca-certificates`, `curl` only), `.dockerignore` added.
+
+## Credential encryption / auth hardening
+
+- Provider secrets encrypted at rest with Fernet (`enc:v1:` prefix), key derived from dedicated `CREDENTIALS_ENCRYPTION_KEY` (or `SECRET_KEY` in dev only).
+- Production guard: startup fails if `SECRET_KEY` is default/short or `CREDENTIALS_ENCRYPTION_KEY` missing/short in production.
+- Key rotation: `CREDENTIALS_ENCRYPTION_KEY_PREVIOUS` supported for decrypt fallback; `app.scripts.migrate_provider_secrets` re-encrypts stored secrets with current key.
+- Plaintext migration: legacy non-prefixed values are readable and re-encrypted on upsert; migration script available for explicit rotation.
+- Redaction: API never returns provider secrets; only `has_secret` boolean. No secrets logged.
+- Regression tests: encrypt/decrypt round-trip, wrong-key rejection, rotation fallback, production-key validation.
+- Invitation acceptance for existing users requires password verification (regression integration test).
+
+## GitHub security / branch protection (verified/applied)
+
+- Repo security features: secret scanning enabled, push protection enabled, Dependabot security updates enabled, private vulnerability reporting enabled.
+- Not enabled (unavailable/unchanged): secret scanning non-provider patterns, secret scanning validity checks (remained disabled after API attempt).
+- Ruleset `OSS baseline - default branch` (id 30038580, main) preserved and updated: requires PR (0 approving reviews, no code-owner review, no last-push approval, conversation resolution required) + required status checks (`backend`, `frontend`, `docs-sdk`, `scan`, `Analyze (actions)`, `Analyze (javascript-typescript)`, `Analyze (python)`). No independent reviewer approval required (solo maintainer).
+- Tag ruleset `OSS baseline - release tags` preserved.
+- Legacy branch protection endpoint: not used as source of truth.
+
+## CI / PR
+
+- PR: https://github.com/hendra/rag-workspace/pull/1 (`release/v0.1.0-rc.1-prep`, not merged)
+- Latest CI checks: all green (CI backend/frontend/docs-sdk, Security scan, CodeQL Analyze actions/js/python).
+
+## Security exceptions (justified, not blocking release gate execution)
+
+| Exception | Severity | Why accepted temporarily | Mitigation | Review by |
+|---|---:|---|---|---|
+| Debian base-image OS HIGH CVEs (no fix/fix-deferred) in `rag-workspace-api` | HIGH | Upstream packages have no fixed release in current Debian trixie image; no CRITICAL; no python/app dep vulns; runtime is non-root/minimal packages | Rebuild regularly; track base image updates; monitor advisories; re-scan in CI | 2027-01-20 |
+
+## Release decision
+
+- **GO_WITH_EXCEPTIONS** for RC prep: all verification gates pass, no critical findings, no unresolved app/runtime dependency vulnerabilities, all actionable code/image findings remediated.
+- Not an unconditional GO because 59 HIGH base-image OS findings remain unresolved upstream (documented exception above).
+- No merge/publish without explicit owner authorization.

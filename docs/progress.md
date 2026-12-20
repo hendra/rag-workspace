@@ -34,11 +34,11 @@
 - 2026-12-20: Full `bash scripts/verify.sh` PASS (VERIFY PASSED).
 
 ## Limitations / Non-blocking notes
-- GitHub Actions were not executed from this environment at time of local verification; workflows are present/fixed and local CI-equivalent verify passed. Remote CI must be monitored on PR.
-- Trivy container scan executed: web image 0 HIGH/CRITICAL; API image has Debian base-image HIGH/CRITICAL no-fix/fix-deferred findings and a residual Trivy-reported setuptools 70.3.0 finding despite image hardening. No app-dependency HIGH/CRITICAL from pip-audit/bun audit.
-- External live-provider verification (OpenAI/Gemini/Ollama remote) not run (no credentials / out of scope for deterministic default verify).
-- `orjson` has no-fix upstream advisories (PYSEC-2026-4403..4406) as of 2026-12-20; verify ignores only these specific IDs and fails on any other finding.
-- Default verify uses inline ingestion mode; real async Celery worker ingestion was separately verified (task registered/processed to ready).
+- Dependabot alerts on `main` (12 open at triage time) are fixed by PR dependency upgrades (vite 6.4.6, vitest 4.1.12, zod 4.6.7) but will remain open on GitHub until PR is merged to `main`.
+- Trivy (rebuilt multi-stage images): web 0 HIGH/CRITICAL; API 59 HIGH / 0 CRITICAL / 0 python-pkg. Remaining HIGHs are Debian base-image OS packages with no upstream fix/fix-deferred status (documented exception, review 2027-01-20).
+- `orjson` removed (unused; PYSEC-2026-4403..4406 verified on OSV, no fix available in 3.13.0). `pip-audit --skip-editable` passes with no ignores.
+- External live-provider verification (OpenAI/Gemini/Ollama remote) not run (no credentials / deterministic mock path verified).
+- Default verify uses inline ingestion mode; real async Celery worker ingestion was separately verified.
 
 ## Exact Next Actionable Task
-Monitor PR GitHub Actions to green; address any remote CI failures; obtain human authorization before merging PR or publishing/tagging release.
+Obtain human authorization to merge PR #1 and publish/tag `v0.1.0-rc.1`; after merge, confirm Dependabot alerts close on `main` and rebuild/scan images on next base-image updates.

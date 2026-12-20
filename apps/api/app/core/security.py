@@ -55,18 +55,25 @@ def _fernet(secret_key: str) -> Fernet:
 def encrypt_secret(value: str, secret_key: str) -> str:
     if not value:
         return value
+    if not secret_key:
+        raise ValueError("Encryption key is required")
     token = _fernet(secret_key).encrypt(value.encode("utf-8")).decode("utf-8")
     return _ENC_PREFIX + token
 
 
-def decrypt_secret(value: str | None, secret_key: str) -> str | None:
+def decrypt_secret(value: str | None, secret_keys: str | list[str]) -> str | None:
     if value is None or value == "":
         return value
     if not value.startswith(_ENC_PREFIX):
-        # Backward-compat for pre-existing plaintext values.
+        # Backward-compat for pre-existing plaintext values (migration path).
         return value
     token = value[len(_ENC_PREFIX) :]
-    try:
-        return _fernet(secret_key).decrypt(token.encode("utf-8")).decode("utf-8")
-    except (InvalidToken, ValueError):
-        return None
+    keys = [secret_keys] if isinstance(secret_keys, str) else secret_keys
+    for key in keys:
+        if not key:
+            continue
+        try:
+            return _fernet(key).decrypt(token.encode("utf-8")).decode("utf-8")
+        except (InvalidToken, ValueError):
+            continue
+    return None

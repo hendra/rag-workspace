@@ -68,8 +68,8 @@ gate_infra_migrations_integration() {
 gate_security() {
   cd "$ROOT/apps/api" && uv run ruff check .
   local a1=$?
-  # Known no-fix upstream advisories (orjson 3.13.0, checked 2026-12-20). Do not mask other findings.
-  uv run pip-audit --skip-editable     --ignore-vuln PYSEC-2026-4403     --ignore-vuln PYSEC-2026-4404     --ignore-vuln PYSEC-2026-4405     --ignore-vuln PYSEC-2026-4406
+  # No ignored advisories: dependency set must be auditable as-is.
+  uv run pip-audit --skip-editable
   local a2=$?
   cd "$ROOT/apps/web" && bun audit
   local b=$?
@@ -92,7 +92,7 @@ gate_docker_clean_startup() {
     if [ "$i" -eq 90 ]; then echo "api did not become healthy"; docker compose ps; docker compose logs --tail=100 api; return 1; fi
   done
   curl --max-time 10 -fsS http://localhost:8000/healthz &&
-  docker compose exec -T --interactive=false api uv run alembic upgrade head </dev/null &&
+  docker compose exec -T --interactive=false api alembic upgrade head </dev/null &&
   curl --max-time 10 -fsS http://localhost:8000/readyz &&
   curl --max-time 10 -fsS http://localhost:5173/ >/dev/null && echo "web ok"
 }

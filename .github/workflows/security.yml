@@ -13,9 +13,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: uv sync --extra dev
         working-directory: apps/api
-      - name: pip-audit (ignore known no-fix orjson advisories)
+      - name: pip-audit
         working-directory: apps/api
-        run: uv run pip-audit --skip-editable --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+        run: uv run pip-audit --skip-editable
       - run: bun install
         working-directory: apps/web
       - name: bun audit (report)

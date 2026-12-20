@@ -48,6 +48,42 @@ def test_secret_encryption_round_trip():
     assert enc.startswith("enc:v1:")
     assert "sk-live-secret" not in enc
     assert decrypt_secret(enc, key) == "sk-live-secret"
-    # backward compat: plaintext passthrough
+    # backward compat: plaintext passthrough (migration path)
     assert decrypt_secret("plain", key) == "plain"
     assert decrypt_secret(None, key) is None
+
+
+def test_secret_encryption_wrong_key_returns_none():
+    from app.core.security import decrypt_secret, encrypt_secret
+
+    enc = encrypt_secret("sk-live-secret", "correct-key-1234567890")
+    assert decrypt_secret(enc, "wrong-key-1234567890xxx") is None
+
+
+def test_secret_encryption_rotation_previous_key():
+    from app.core.security import decrypt_secret, encrypt_secret
+
+    old_key = "old-key-1234567890-rotate"
+    new_key = "new-key-1234567890-rotate"
+    enc = encrypt_secret("secret", old_key)
+    # decrypt tries primary then previous
+    assert decrypt_secret(enc, [new_key, old_key]) == "secret"
+    assert decrypt_secret(enc, [new_key]) is None
+
+
+def test_production_requires_secure_keys():
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    with pytest.raises(ValidationError):
+        Settings(
+            app_env="production",
+            secret_key="dev-insecure-secret-change-me",
+            credentials_encryption_key="x" * 32,
+        )
+    with pytest.raises(ValidationError):
+        Settings(app_env="production", secret_key="a" * 32, credentials_encryption_key="")
+    # valid production config
+    s = Settings(app_env="production", secret_key="a" * 32, credentials_encryption_key="b" * 32)
+    assert s.credentials_encryption_key == "b" * 32
