@@ -46,7 +46,7 @@ typecheck: ## Type check
 	cd apps/web && bun run typecheck
 
 test: ## Run backend + frontend unit tests
-	cd apps/api && uv run pytest -q
+	cd apps/api && uv run pytest -q -m "not integration"
 	cd apps/web && bun run test
 
 test-integration: ## Run backend integration tests (requires postgres+redis)
@@ -70,10 +70,11 @@ benchmark: ## Run benchmarks
 
 security: ## Run local security checks
 	cd apps/api && uv run ruff check .
-	cd apps/api && uv run pip-audit || true
-	cd apps/web && bun audit || true
+	cd apps/api && uv run pip-audit --skip-editable
+	cd apps/web && bun audit
 
-verify: lint typecheck test build ## Run main local verification gates
+verify: ## Run all release verification gates
+	bash scripts/verify.sh
 
 clean: ## Remove caches/build artifacts
 	find . -type d -name '__pycache__' -prune -exec rm -rf {} +

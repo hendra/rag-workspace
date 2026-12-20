@@ -63,6 +63,16 @@ make worker-dev   # terminal 2
 make web-dev      # terminal 3
 ```
 
+## Verification
+
+Run the full release gate locally:
+
+```bash
+make verify
+```
+
+This runs backend/frontend lint+typecheck+tests+build, real Postgres/Redis integration tests (including workspace isolation), migrations, Docker clean startup, Playwright E2E, security checks, benchmarks, SDK build, and docs build. See `scripts/verify.sh`.
+
 ## Configuration
 
 See `.env.example` for all options. Key areas:

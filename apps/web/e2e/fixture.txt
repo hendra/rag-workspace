@@ -1,0 +1,1 @@
+RAG Workspace E2E fixture. The password policy is documented. Citation should work.

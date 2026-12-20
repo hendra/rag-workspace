@@ -37,10 +37,16 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         request_id = getattr(request.state, "request_id", None)
+        errors = []
+        for err in exc.errors():
+            e = dict(err)
+            if isinstance(e.get("input"), (bytes, bytearray)):
+                e["input"] = e["input"].decode("utf-8", errors="replace")
+            errors.append(e)
         return JSONResponse(
             status_code=422,
             content=error_payload(
-                "validation_error", "Request validation failed", exc.errors(), request_id
+                "validation_error", "Request validation failed", errors, request_id
             ),
         )
 

@@ -1,0 +1,25 @@
+name: Security
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: uv sync --extra dev
+        working-directory: apps/api
+      - name: pip-audit
+        working-directory: apps/api
+        run: uv run pip-audit --skip-editable
+      - run: bun install
+        working-directory: apps/web
+      - name: bun audit (report)
+        working-directory: apps/web
+        run: bun audit

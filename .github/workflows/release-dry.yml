@@ -1,0 +1,25 @@
+name: Release Dry Run
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: cp .env.example .env
+      - name: Install deps
+        run: |
+          cd apps/api && uv sync --extra dev
+          cd ../web && bun install
+      - name: Build
+        run: |
+          cd apps/web && bun run build
+          cd ../docs && bun install && bun run build
+          cd ../../packages/sdk-python && uv build
+      - name: Docker build
+        run: docker compose build
