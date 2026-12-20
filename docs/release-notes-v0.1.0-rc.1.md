@@ -15,7 +15,7 @@ RAG Workspace v0.1.0-rc.1 is a self-hosted document intelligence platform with:
 ## Verified (local)
 - `make verify` passed (backend lint/type/unit, frontend lint/type/test/build, docs build, SDK build, real Postgres/Redis migrations+integration tests, security checks, benchmarks, Docker clean startup, Playwright E2E).
 - Real asynchronous Celery ingestion verified: task enqueued to Redis broker, worker processed `ingest_document`, document/job reached ready/succeeded.
-- Container vulnerability scan executed with Trivy (actionable setuptools finding remediated by image hardening; remaining base-image OS findings documented).
+- Container vulnerability scan executed with Trivy (web image 0 HIGH/CRITICAL; API image has base-image no-fix/fix-deferred HIGH findings and a residual Trivy-reported setuptools 70.3.0 finding despite image hardening).
 
 ## Security fixes included in RC prep
 - Invitation acceptance for existing users now requires password verification (prevents invite-token account takeover).
