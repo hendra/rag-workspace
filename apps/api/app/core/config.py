@@ -42,14 +42,24 @@ class Settings(BaseSettings):
     default_embedding_model: str = "mock-embed"
     embedding_dimension: int = 384
 
+    openai_compatible_base_url: str = ""
+    openai_compatible_api_key: str = ""
+    gemini_api_key: str = ""
+    ollama_base_url: str = "http://localhost:11434"
+    ai_gateway_base_url: str = ""
+    ai_gateway_api_key: str = ""
+
     max_upload_mb: int = 25
     max_request_body_mb: int = 30
 
     otel_enabled: bool = False
+    otel_exporter_otlp_endpoint: str = ""
     prometheus_enabled: bool = True
 
     demo_mode: bool = True
     seed_demo_data: bool = True
+
+    ingest_inline: bool = True
 
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 

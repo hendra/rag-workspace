@@ -1,0 +1,23 @@
+name: Security
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: uv sync --extra dev
+        working-directory: apps/api
+      - name: pip-audit (ignore known no-fix orjson advisories)
+        working-directory: apps/api
+        run: uv run pip-audit --skip-editable --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+      - run: bun install
+        working-directory: apps/web
+      - name: bun audit (report)
+        working-directory: apps/web
+        run: bun audit

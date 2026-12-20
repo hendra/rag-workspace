@@ -4,8 +4,13 @@
   "version": "0.1.0-rc.1",
   "type": "module",
   "scripts": {
-    "dev": "echo 'Docs site (Astro Starlight) will be scaffolded in Milestone 9'",
-    "build": "mkdir -p dist && printf '<h1>RAG Workspace Docs</h1><p>Scaffold placeholder. Full Astro Starlight site in Milestone 9.</p>' > dist/index.html",
-    "preview": "echo 'No preview yet'"
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.3",
+    "astro": "^7.5.2",
+    "sharp": "^0.34.0"
   }
 }

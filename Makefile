@@ -46,7 +46,7 @@ typecheck: ## Type check
 	cd apps/web && bun run typecheck
 
 test: ## Run backend + frontend unit tests
-	cd apps/api && uv run pytest -q
+	cd apps/api && uv run pytest -q -m "not integration"
 	cd apps/web && bun run test
 
 test-integration: ## Run backend integration tests (requires postgres+redis)
@@ -68,12 +68,13 @@ seed: ## Seed demo data
 benchmark: ## Run benchmarks
 	cd apps/api && uv run python -m app.scripts.benchmark
 
-security: ## Run local security checks
+security: ## Run local security checks (known no-fix orjson PYSEC advisories documented/ignored)
 	cd apps/api && uv run ruff check .
-	cd apps/api && uv run pip-audit || true
-	cd apps/web && bun audit || true
+	cd apps/api && uv run pip-audit --skip-editable --ignore-vuln PYSEC-2026-4403 --ignore-vuln PYSEC-2026-4404 --ignore-vuln PYSEC-2026-4405 --ignore-vuln PYSEC-2026-4406
+	cd apps/web && bun audit
 
-verify: lint typecheck test build ## Run main local verification gates
+verify: ## Run all release verification gates
+	bash scripts/verify.sh
 
 clean: ## Remove caches/build artifacts
 	find . -type d -name '__pycache__' -prune -exec rm -rf {} +

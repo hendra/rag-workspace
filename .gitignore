@@ -39,7 +39,9 @@ dist/
 /data/
 /tmp/
 apps/api/.venv/
+apps/api/storage/
 apps/web/node_modules/
+apps/docs/.astro/
 apps/docs/node_modules/
 packages/sdk-python/.venv/
 playwright-report/
