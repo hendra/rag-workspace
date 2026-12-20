@@ -13,24 +13,20 @@ RAG Workspace v0.1.0-rc.1 is a self-hosted document intelligence platform with:
 - Docker Compose local stack and CI/security/SBOM workflows
 
 ## Verified (local)
-- `make verify` passed (backend lint/type/unit, frontend lint/type/test/build, docs build, SDK build, real Postgres/Redis migrations+integration tests, security checks, benchmarks, Docker clean startup, Playwright E2E).
+- `make verify` passed (backend lint/typecheck/unit, frontend lint/type/test/build, docs build, SDK build, real Postgres/Redis migrations+integration tests, security checks, benchmarks, Docker clean startup, Playwright E2E).
 - Real asynchronous Celery ingestion verified: task enqueued to Redis broker, worker processed `ingest_document`, document/job reached ready/succeeded.
-- Container vulnerability scan executed with Trivy (web image 0 HIGH/CRITICAL; API image has base-image no-fix/fix-deferred HIGH findings and a residual Trivy-reported setuptools 70.3.0 finding despite image hardening).
+- Trivy (updated DB): web image 0 HIGH/CRITICAL; API image 59 HIGH / 0 CRITICAL / 0 python-pkg. Remaining HIGHs are Debian trixie OS packages with no upstream fix/fix-deferred status (documented in `docs/security/container-exceptions.md`).
+- Base image comparison (measured): trixie-slim selected (59 HIGH/0 CRITICAL) over bookworm-slim (88 HIGH/2 CRITICAL). Base image pinned by digest in Dockerfile.
 
 ## Security fixes included in RC prep
-- Invitation acceptance for existing users now requires password verification (prevents invite-token account takeover).
-- Provider secrets encrypted at rest (Fernet-derived key; legacy plaintext read-compat).
-- Storage read path hardened against path traversal.
-- API Docker image hardened (apt upgrade + setuptools upgrade); web image hardened (apk upgrade).
+- Dependabot npm advisories fixed in PR: vite 6.4.6, vitest 4.1.12, zod 4.6.7.
+- Removed unused `orjson` (PYSEC-2026-4403..4406 verified via OSV; no fix available in 3.13.0). pip-audit passes with no ignores.
+- Provider secrets encrypted at rest (Fernet `enc:v1:`), production key validation, rotation fallback, migration script.
+- Invitation acceptance for existing users requires password verification.
+- Storage path traversal guard; provider URL SSRF validation; request body size limit.
+- API image: multi-stage runtime, non-root, minimal packages, pinned base digest, `.dockerignore`.
 
-## Known limitations
-- GitHub Actions not executed from this environment; workflows are present.
-- `orjson` has no-fix upstream advisories (PYSEC-2026-4403..4406) as of 2026-12-20; verify ignores only these IDs.
-- External live-provider verification not run (OpenAI/Gemini/real Ollama model calls); deterministic mock providers used for verification.
-- Default mode uses inline ingestion for deterministic local behavior; async Celery path is supported and verified.
-
-## Artifacts
-- Source: `hendra/rag-workspace`
-- Docs: `apps/docs` (Astro Starlight build)
-- SDK: `packages/sdk-python` (`uv build`)
-- SBOM: CI workflow (`.github/workflows/sbom.yml`)
+## Known limitations / exceptions
+- GitHub Actions green on PR; merge/publish requires explicit maintainer authorization.
+- 59 HIGH Debian base OS package findings remain (no fix/fix-deferred upstream). See `docs/security/container-exceptions.md`. Verdict is GO_WITH_EXCEPTIONS.
+- External live-provider verification not run; deterministic mock providers used.

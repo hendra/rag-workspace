@@ -1,4 +1,7 @@
-FROM python:3.12-slim AS builder
+# python:3.12-slim (trixie, 3.12.16) pinned for reproducible/security-reviewed builds.
+# Update: docker buildx imagetools inspect python:3.12-slim
+#         then update digest + this comment and re-run make verify + trivy scan.
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -21,7 +24,7 @@ COPY apps/api/ .
 RUN rm -rf /app/.venv && (uv sync --frozen --no-dev || uv sync --no-dev)
 
 
-FROM python:3.12-slim AS runtime
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

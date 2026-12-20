@@ -48,12 +48,20 @@ Notes: alerts remain open on GitHub because they are calculated against `main` (
 - orjson was **not used** by application code (`apps/api/app` has no orjson import). It was removed from `apps/api/pyproject.toml` and `uv.lock`.
 - `pip-audit --skip-editable` now passes with **no ignored advisories**.
 
-## Container scan (Trivy 0.58.2, HIGH/CRITICAL, rebuilt images)
+## Container scan (Trivy 0.58.2, HIGH/CRITICAL, updated DB, rebuilt images)
 
 - `rag-workspace-web:latest`: **0 HIGH/CRITICAL** (Alpine 3.24.4).
-- `rag-workspace-api:latest`: **59 HIGH, 0 CRITICAL, 0 python-pkg** findings. All remaining findings are Debian base-image OS packages with `affected`/`fix_deferred` status (no upstream fix available at scan time) including util-linux, ncurses, coreutils, gpgv/libgcrypt, systemd/libudev, libxml2/libxslt, perl-base, tar, openssl, etc.
-- **setuptools CVE-2025-47273 (HIGH) resolved in scan result:** previous single-stage image reported python-pkg `setuptools@70.3.0` (no PkgPath, layer metadata; no matching file found in final filesystem). After multi-stage runtime image refactor (builder/runtime split, no build tools in runtime, system setuptools upgraded to 84.2.1), Trivy no longer reports this finding.
-- Image hardening applied: multi-stage build, build-essential removed from runtime, `apt-get upgrade`, non-root `appuser`, minimal runtime packages (`ca-certificates`, `curl` only), `.dockerignore` added.
+- `rag-workspace-api:latest` (trixie, pinned digest): **59 HIGH, 0 CRITICAL, 0 python-pkg** findings. All remaining are Debian base OS packages with `affected`/`fix_deferred` and no fixed version available at scan time.
+- **setuptools CVE-2025-47273 (HIGH) resolved:** previous single-stage image reported python-pkg `setuptools@70.3.0` (no PkgPath, layer metadata; no matching file in final filesystem). After multi-stage refactor Trivy reports 0 python-pkg findings.
+
+### Base image comparison (actual measurements)
+
+| Candidate | HIGH | CRITICAL | Size (bytes) | Import/start smoke | Notes |
+|---|---:|---:|---:|---|---|
+| `python:3.12-slim` (trixie, selected) | 59 | 0 | 539637514 | `create_app()` OK (~5.8s container run) | Current stable Debian 13; lowest findings |
+| `python:3.12-slim-bookworm` | 88 | 2 | 534414965 | `create_app()` OK (~5.8s container run) | Older Debian 12; worse vulns incl. 2 CRITICAL |
+
+Selected: `python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14` (index digest; amd64 manifest `sha256:c0f2c86...`). Pinned in `infrastructure/docker/api.Dockerfile`. Update process: `docker buildx imagetools inspect python:3.12-slim`, update digest + comment, rebuild, run `make verify` + Trivy scan, update docs.
 
 ## Credential encryption / auth hardening
 
