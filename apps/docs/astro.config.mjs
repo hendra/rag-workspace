@@ -10,6 +10,7 @@ export default defineConfig({
       sidebar: [
         { label: 'Overview', slug: 'index' },
         { label: 'Setup', slug: 'setup' },
+        { label: 'Configuration', slug: 'configuration' },
         { label: 'Architecture', slug: 'architecture' },
         { label: 'API Reference', slug: 'api' },
         { label: 'Operations', slug: 'operations' },
